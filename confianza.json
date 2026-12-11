@@ -1,1 +1,10 @@
-{"lanzado":false,"huellas":[],"genesis":[],"verificador_sha256":""}
+{
+ "lanzado": true,
+ "huellas": [
+  "a0f04e0234e0ea280caefebb5c34496ee1badcafecd55c80afe7c134acebe994"
+ ],
+ "genesis": [
+  "380108d18d11847b56276a3c90f1bdc214feddbd443bcc033a6a2de9c69f5656"
+ ],
+ "verificador_sha256": "0a2801c830e41bf7cab02205f84ca3b6d29247ff55aa560f70d2fd7bdab723d8"
+}
