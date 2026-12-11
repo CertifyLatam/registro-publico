@@ -1,7 +1,7 @@
 name: Sello de terceros de los índices
 on:
   push:
-    branches: [main, prueba-sellado]
+    branches: [main]
     paths: ['indices/**', 'sellado/**', '.github/workflows/sellado.yml']
   schedule:
     - cron: '41 12 * * 1'
@@ -9,66 +9,109 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: sellado
+  group: sellado-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  sellar:
-    if: github.event_name != 'schedule'
+  sellos:
+    # Sellos RFC 3161 y OpenTimestamps. Sin permisos de escritura: aquí corren dependencias de terceros.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write
-      id-token: write
-      attestations: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      PRUEBA: ${{ github.ref != 'refs/heads/main' && '1' || '' }}
+      contents: read
+    outputs:
+      n: ${{ steps.p.outputs.n }}
+      lista: ${{ steps.p.outputs.lista }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - name: Instalar cliente OpenTimestamps (versión fija)
-        run: pip install opentimestamps-client==0.8.0
+      - name: Instalar cliente OpenTimestamps (versiones y hashes fijos)
+        run: pip install --require-hashes --no-deps -r sellado/requisitos.txt
       - name: Buscar índices sin sellar
         id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           sellado/sellar.sh pendientes
           { echo 'lista<<FIN'; cat pendientes.txt; echo 'FIN'; } >> "$GITHUB_OUTPUT"
           echo "n=$(grep -c . pendientes.txt || true)" >> "$GITHUB_OUTPUT"
-      - name: Atestación en Sigstore (registro público Rekor)
-        id: att
-        if: steps.p.outputs.n != '0'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: ${{ steps.p.outputs.lista }}
       - name: Sellos de tiempo RFC 3161 y OpenTimestamps
         if: steps.p.outputs.n != '0'
-        env:
-          BUNDLE: ${{ steps.att.outputs.bundle-path }}
-        run: sellado/sellar.sh sellar "$BUNDLE"
-      - name: Publicar las pruebas (solo en main)
-        if: steps.p.outputs.n != '0' && github.ref == 'refs/heads/main'
-        run: sellado/sellar.sh publicar
-      - name: Guardar las pruebas como artefacto (prueba)
-        if: steps.p.outputs.n != '0' && github.ref != 'refs/heads/main'
+        run: sellado/sellar.sh sellar
+      - if: steps.p.outputs.n != '0'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pruebas-sellado
-          path: salida/
+          name: sellos
+          path: |
+            salida/
+            pendientes.txt
+  atestar:
+    # Atestación en Sigstore (registro público Rekor), solo desde main.
+    needs: sellos
+    if: github.ref == 'refs/heads/main' && needs.sellos.outputs.n != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - id: att
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ needs.sellos.outputs.lista }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: atestacion
+          path: ${{ steps.att.outputs.bundle-path }}
+  publicar:
+    needs: [sellos, atestar]
+    if: github.ref == 'refs/heads/main' && needs.sellos.outputs.n != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sellos
+          path: .
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: atestacion
+          path: atestacion
+      - name: Crear una release por índice con sus pruebas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BUNDLE="$(find atestacion -type f | head -n 1)"
+          sellado/sellar.sh publicar "$BUNDLE"
   actualizar:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # Completa las pruebas OpenTimestamps (se suben como *.completo.ots sin tocar el original).
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - run: pip install opentimestamps-client==0.8.0
+      - run: pip install --require-hashes --no-deps -r sellado/requisitos.txt
       - name: Completar pruebas OpenTimestamps
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: sellado/sellar.sh actualizar

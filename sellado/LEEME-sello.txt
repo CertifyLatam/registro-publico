@@ -1,21 +1,41 @@
 SELLO DE TERCEROS DE UN ÍNDICE DE CERTIFYLATAM
 ===============================================
 
-Estos archivos prueban, sin depender de CertifyLatam, que el índice firmado
-existía a más tardar en la fecha indicada. No reemplazan las firmas del índice
-(Ed25519 + ML-DSA-65): las complementan con fechas de terceros.
+Estos archivos prueban, con terceros, que el índice firmado existía a más
+tardar en la fecha de cada sello. Esa fecha es la del sellado, no la de
+emisión del índice. No reemplazan las firmas del índice (Ed25519 + ML-DSA-65):
+las complementan.
 
-Archivos:
-  indice-NNNNNN.json          el índice tal como está en el registro público
-  indice-NNNNNN.sha256        su huella SHA-256
-  indice-NNNNNN.digicert.tsr  sello de tiempo RFC 3161 de DigiCert
-  indice-NNNNNN.sectigo.tsr   sello de tiempo RFC 3161 de Sectigo
-  indice-NNNNNN.json.ots      prueba OpenTimestamps (anclaje en Bitcoin)
-  indice-NNNNNN.sigstore.json atestación de GitHub/Sigstore registrada en Rekor
+Archivos (las notas de la release indican cuáles se obtuvieron):
+  indice-NNNNNN.json                 el índice tal como está en el registro público
+  indice-NNNNNN.sha256               su huella SHA-256
+  indice-NNNNNN.digicert.tsr         sello de tiempo RFC 3161 de DigiCert
+  indice-NNNNNN.sectigo.tsr          sello de tiempo RFC 3161 de Sectigo
+  indice-NNNNNN.json.ots             prueba OpenTimestamps inicial (pendiente)
+  indice-NNNNNN.json.completo.ots    prueba OpenTimestamps completa (se agrega después)
+  indice-NNNNNN.sigstore.json        atestación de GitHub/Sigstore registrada en Rekor
 
-Cómo verificar:
-  1) Huella:        sha256sum -c indice-NNNNNN.sha256
-  2) RFC 3161:      openssl ts -reply -in indice-NNNNNN.digicert.tsr -text
-                    openssl ts -verify -data indice-NNNNNN.json -in indice-NNNNNN.digicert.tsr -CAfile <certificados raíz del sistema>
-  3) OpenTimestamps: ots verify indice-NNNNNN.json.ots   (o en https://opentimestamps.org)
-  4) Sigstore:      gh attestation verify indice-NNNNNN.json --repo CertifyLatam/registro-publico
+Qué prueba cada una:
+  - RFC 3161: una autoridad de sellado de tiempo firmó la huella del índice en esa fecha.
+  - OpenTimestamps: la huella quedó anclada en un bloque de Bitcoin.
+  - Sigstore: el flujo sellado.yml de este repositorio, en la rama main, vio ese
+    archivo en esa fecha. El formato es «build provenance», pero el índice no se
+    construye en GitHub: se firma fuera, en el computador de CertifyLatam. Esta
+    prueba depende de GitHub y de Sigstore.
+
+Cómo verificar (Linux; en macOS el almacén de certificados raíz es otro):
+  1) Huella:
+       sha256sum -c indice-NNNNNN.sha256
+  2) RFC 3161 (con -attime en la fecha del sello, porque el certificado de la
+     autoridad vence después):
+       openssl ts -reply -in indice-NNNNNN.digicert.tsr -text      (muestra «Time stamp»)
+       openssl ts -reply -in indice-NNNNNN.digicert.tsr -token_out -out tok.der
+       openssl pkcs7 -inform DER -in tok.der -print_certs -out cad.pem
+       openssl ts -verify -data indice-NNNNNN.json -in indice-NNNNNN.digicert.tsr \
+         -CAfile /etc/ssl/certs/ca-certificates.crt -untrusted cad.pem -attime <segundos epoch de la fecha del sello>
+  3) OpenTimestamps: suba el .json y el .completo.ots en https://opentimestamps.org,
+     o use «ots verify» con acceso a un nodo de Bitcoin.
+  4) Sigstore:
+       gh attestation verify indice-NNNNNN.json --repo CertifyLatam/registro-publico \
+         --source-ref refs/heads/main \
+         --signer-workflow CertifyLatam/registro-publico/.github/workflows/sellado.yml

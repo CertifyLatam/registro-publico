@@ -20,13 +20,13 @@ Este repositorio publica, separada del sitio web, la información que permite co
 
 ## Pruebas de terceros de la fecha de cada índice
 
-Cada índice publicado recibe, de forma automática, tres pruebas independientes de que existía en una fecha determinada:
+Cada índice publicado en `main` recibe, de forma automática, pruebas de terceros de que existía **a más tardar en la fecha del sello** (la fecha del sellado, no la de emisión del índice):
 
-- **Sigstore:** una atestación firmada por el flujo de GitHub de este repositorio y registrada en Rekor, el registro público de transparencia de Sigstore (`gh attestation verify indices/indice-NNNNNN.json --repo CertifyLatam/registro-publico`).
-- **RFC 3161:** sellos de tiempo de dos autoridades de sellado distintas (DigiCert y Sectigo).
-- **OpenTimestamps:** anclaje del índice en la cadena de bloques de Bitcoin; la prueba se completa en horas y el flujo la actualiza cada semana.
+- **Sellos de tiempo RFC 3161** de dos autoridades distintas (DigiCert y Sectigo).
+- **OpenTimestamps:** anclaje de la huella del índice en la cadena de bloques de Bitcoin; la prueba se completa en horas y el flujo semanal sube la versión completa.
+- **Sigstore:** una atestación emitida por el flujo `sellado.yml` de este repositorio, en `main`, y registrada en Rekor, el registro público de transparencia de Sigstore. Prueba que el flujo vio el archivo en esa fecha; depende de GitHub y de Sigstore.
 
-Las pruebas y las instrucciones para verificarlas están en la *release* `sello-indice-NNNNNN` de cada índice.
+Las pruebas obtenidas, sus fechas y cómo verificarlas están en la *release* `sello-indice-NNNNNN` de cada índice. Para la atestación: `gh attestation verify indices/indice-NNNNNN.json --repo CertifyLatam/registro-publico --source-ref refs/heads/main --signer-workflow CertifyLatam/registro-publico/.github/workflows/sellado.yml`.
 
 ## Qué prueba y qué no prueba
 
