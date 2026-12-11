@@ -1,6 +1,6 @@
 # Registro público de CertifyLatam
 
-Este repositorio publica, de forma independiente del sitio web, la información que permite comprobar las certificaciones emitidas por CertifyLatam.
+Este repositorio publica, separada del sitio web, la información que permite comprobar las certificaciones emitidas por CertifyLatam.
 
 ## Qué contiene
 
