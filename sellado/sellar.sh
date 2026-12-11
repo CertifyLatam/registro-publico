@@ -12,9 +12,14 @@ NOMBRE_TSA_digicert="DigiCert"; NOMBRE_TSA_sectigo="Sectigo"
 
 etiqueta() { echo "sello-$(basename "$1" .json)"; }
 
-sellado_publicado() { # 0 si existe una release publicada (no borrador) para el índice
-  local d; d="$(gh release view "$(etiqueta "$1")" --json isDraft --jq .isDraft 2>/dev/null)" || return 1
-  [ "$d" = "false" ]
+sellado_publicado() { # 0 publicada; 1 no existe o es borrador; sale con error ante cualquier otra falla
+  local d err
+  if d="$(gh release view "$(etiqueta "$1")" --json isDraft --jq .isDraft 2>/tmp/gh-err)"; then
+    [ "$d" = "false" ]; return
+  fi
+  err="$(cat /tmp/gh-err)"
+  case "$err" in *"not found"*|*"Not Found"*) return 1 ;; esac
+  echo "PROBLEMA: no se pudo consultar la release de $1: $err"; exit 1
 }
 
 verificar_tsr() { # $1 archivo de datos, $2 respuesta .tsr
@@ -55,7 +60,10 @@ sellar)
       fi
     done
     rm -f "$d/$b.tsq"
-    grep -q '^rfc3161 ' "$d/pruebas.txt" || { echo "PROBLEMA: ninguna autoridad de sellado de tiempo entregó un sello válido para $f"; exit 1; }
+    if ! grep -q '^rfc3161 ' "$d/pruebas.txt"; then
+      echo "PROBLEMA: ninguna autoridad de sellado de tiempo entregó un sello válido para $f; se omite y se reintenta en la próxima ejecución"
+      rm -rf "$d"; continue
+    fi
     if (cd "$d" && ots stamp "$b.json") && [ -s "$d/$b.json.ots" ]; then
       echo "ots pendiente" >> "$d/pruebas.txt"; echo "OpenTimestamps: prueba pendiente creada"
     else
@@ -68,9 +76,12 @@ sellar)
 publicar)
   BUNDLE="${2:-}"
   [ -n "$BUNDLE" ] && [ -s "$BUNDLE" ] || { echo "PROBLEMA: falta la atestación de Sigstore; no se publica nada"; exit 1; }
+  fallas=0
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     b="$(basename "$f" .json)"; d="salida/$b"; n="$((10#${b#indice-}))"
+    if sellado_publicado "$f"; then echo "Ya publicado: $f"; continue; fi
+    [ -d "$d" ] || { echo "PROBLEMA: $f no se pudo sellar en esta ejecución"; fallas=1; continue; }
     cmp -s "$f" "$d/$b.json" || { echo "PROBLEMA: el índice sellado no coincide con $f"; exit 1; }
     grep -q '^rfc3161 ' "$d/pruebas.txt" 2>/dev/null || { echo "PROBLEMA: $f no tiene ningún sello RFC 3161 válido; no se publica"; exit 1; }
     cp "$BUNDLE" "$d/$b.sigstore.json"
@@ -85,6 +96,7 @@ publicar)
     printf 'Pruebas de terceros de que el índice N° %s existía a más tardar en la fecha de cada sello (la fecha del sellado, no la de emisión del índice):\n\n%s\n\nCómo verificarlas: LEEME.txt.\n' "$n" "$lista" > notas.md
     gh release create "$(etiqueta "$f")" "$d"/* --target "$GITHUB_SHA" --title "Sello de terceros · índice N° $n" --notes-file notas.md
   done < pendientes.txt
+  exit "$fallas"
   ;;
 actualizar)
   for tag in $(gh release list --limit 1000 --json tagName,isDraft --jq '.[] | select(.isDraft == false) | .tagName | select(startswith("sello-indice-"))'); do

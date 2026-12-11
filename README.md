@@ -22,7 +22,7 @@ Este repositorio publica, separada del sitio web, la información que permite co
 
 Cada índice publicado en `main` recibe, de forma automática, pruebas de terceros de que existía **a más tardar en la fecha del sello** (la fecha del sellado, no la de emisión del índice):
 
-- **Sellos de tiempo RFC 3161** de dos autoridades distintas (DigiCert y Sectigo).
+- **Sellos de tiempo RFC 3161** de hasta dos autoridades distintas (DigiCert y Sectigo); cada release indica cuáles se obtuvieron.
 - **OpenTimestamps:** anclaje de la huella del índice en la cadena de bloques de Bitcoin; la prueba se completa en horas y el flujo semanal sube la versión completa.
 - **Sigstore:** una atestación emitida por el flujo `sellado.yml` de este repositorio, en `main`, y registrada en Rekor, el registro público de transparencia de Sigstore. Prueba que el flujo vio el archivo en esa fecha; depende de GitHub y de Sigstore.
 
