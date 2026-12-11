@@ -1,0 +1,72 @@
+name: Sello de terceros de los índices
+on:
+  push:
+    branches: [main, prueba-sellado]
+    paths: ['indices/**', 'sellado/**', '.github/workflows/sellado.yml']
+  schedule:
+    - cron: '41 12 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sellado
+  cancel-in-progress: false
+jobs:
+  sellar:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PRUEBA: ${{ github.ref != 'refs/heads/main' && '1' || '' }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Instalar cliente OpenTimestamps (versión fija)
+        run: pip install opentimestamps-client==0.8.0
+      - name: Buscar índices sin sellar
+        id: p
+        run: |
+          sellado/sellar.sh pendientes
+          { echo 'lista<<FIN'; cat pendientes.txt; echo 'FIN'; } >> "$GITHUB_OUTPUT"
+          echo "n=$(grep -c . pendientes.txt || true)" >> "$GITHUB_OUTPUT"
+      - name: Atestación en Sigstore (registro público Rekor)
+        id: att
+        if: steps.p.outputs.n != '0'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ steps.p.outputs.lista }}
+      - name: Sellos de tiempo RFC 3161 y OpenTimestamps
+        if: steps.p.outputs.n != '0'
+        run: sellado/sellar.sh sellar "${{ steps.att.outputs.bundle-path }}"
+      - name: Publicar las pruebas (solo en main)
+        if: steps.p.outputs.n != '0' && github.ref == 'refs/heads/main'
+        run: sellado/sellar.sh publicar
+      - name: Guardar las pruebas como artefacto (prueba)
+        if: steps.p.outputs.n != '0' && github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pruebas-sellado
+          path: salida/
+  actualizar:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: pip install opentimestamps-client==0.8.0
+      - name: Completar pruebas OpenTimestamps
+        run: sellado/sellar.sh actualizar

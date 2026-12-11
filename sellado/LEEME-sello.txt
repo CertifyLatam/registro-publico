@@ -1,0 +1,21 @@
+SELLO DE TERCEROS DE UN ÍNDICE DE CERTIFYLATAM
+===============================================
+
+Estos archivos prueban, sin depender de CertifyLatam, que el índice firmado
+existía a más tardar en la fecha indicada. No reemplazan las firmas del índice
+(Ed25519 + ML-DSA-65): las complementan con fechas de terceros.
+
+Archivos:
+  indice-NNNNNN.json          el índice tal como está en el registro público
+  indice-NNNNNN.sha256        su huella SHA-256
+  indice-NNNNNN.digicert.tsr  sello de tiempo RFC 3161 de DigiCert
+  indice-NNNNNN.sectigo.tsr   sello de tiempo RFC 3161 de Sectigo
+  indice-NNNNNN.json.ots      prueba OpenTimestamps (anclaje en Bitcoin)
+  indice-NNNNNN.sigstore.json atestación de GitHub/Sigstore registrada en Rekor
+
+Cómo verificar:
+  1) Huella:        sha256sum -c indice-NNNNNN.sha256
+  2) RFC 3161:      openssl ts -reply -in indice-NNNNNN.digicert.tsr -text
+                    openssl ts -verify -data indice-NNNNNN.json -in indice-NNNNNN.digicert.tsr -CAfile <certificados raíz del sistema>
+  3) OpenTimestamps: ots verify indice-NNNNNN.json.ots   (o en https://opentimestamps.org)
+  4) Sigstore:      gh attestation verify indice-NNNNNN.json --repo CertifyLatam/registro-publico
