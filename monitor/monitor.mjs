@@ -92,6 +92,17 @@ try {
 	}
 } catch (x) { problemas.push('No se pudo consultar el sitio: ' + x.message); }
 
+// Tercer canal: si confianza.json indica un nombre DNS, cada huella vigente debe publicarse ahí como TXT «v=cyl1 huella=<64 hex>».
+if (typeof conf.dns === 'string' && conf.dns) {
+	try {
+		const { promises: dns } = await import('node:dns');
+		const txt = (await dns.resolveTxt(conf.dns)).map(p => p.join(''));
+		const enDns = new Set(txt.map(t => (/^v=cyl1 huella=([0-9a-f]{64})$/.exec(t) || [])[1]).filter(Boolean));
+		for (const h of huellas) if (!enDns.has(h)) problemas.push('El DNS (' + conf.dns + ') no publica la huella ' + h + '.');
+		for (const h of enDns) if (!huellas.includes(h)) problemas.push('El DNS (' + conf.dns + ') publica una huella que no está en confianza.json: ' + h + '.');
+	} catch (x) { problemas.push('No se pudo leer el registro DNS ' + conf.dns + ': ' + x.message); }
+}
+
 for (const a of avisos) console.log('AVISO: ' + a);
 if (problemas.length) { for (const p of problemas) console.log('PROBLEMA: ' + p); process.exit(1); }
 console.log('Cadena correcta: ' + archivos.length + ' índice(s); el último (N° ' + ultimo.numero + ') vale hasta ' + ultimo.valido_hasta + ' y coincide con el sitio.');

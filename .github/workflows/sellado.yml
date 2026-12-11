@@ -44,7 +44,9 @@ jobs:
           subject-path: ${{ steps.p.outputs.lista }}
       - name: Sellos de tiempo RFC 3161 y OpenTimestamps
         if: steps.p.outputs.n != '0'
-        run: sellado/sellar.sh sellar "${{ steps.att.outputs.bundle-path }}"
+        env:
+          BUNDLE: ${{ steps.att.outputs.bundle-path }}
+        run: sellado/sellar.sh sellar "$BUNDLE"
       - name: Publicar las pruebas (solo en main)
         if: steps.p.outputs.n != '0' && github.ref == 'refs/heads/main'
         run: sellado/sellar.sh publicar
