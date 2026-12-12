@@ -92,6 +92,36 @@ try {
 	}
 } catch (x) { problemas.push('No se pudo consultar el sitio: ' + x.message); }
 
+// Tercer canal: si confianza.json indica un nombre DNS, cada huella vigente debe publicarse ahí como TXT «v=cyl1 huella=<64 hex>».
+// Node no valida DNSSEC: este control vale más si el dominio tiene DNSSEC activado. Al rotar claves, publicar primero en el DNS.
+if (conf.dns !== undefined) {
+	if (typeof conf.dns !== 'string' || !/^[a-z0-9_.-]+$/i.test(conf.dns)) problemas.push('confianza.json: «dns» no es un nombre DNS válido.');
+	else {
+		const { promises: dns } = await import('node:dns');
+		const consultar = async () => {
+			let ultimo;
+			for (const servidores of [null, ['1.1.1.1'], ['8.8.8.8']]) {
+				const r = new dns.Resolver({ timeout: 5000, tries: 2 }); if (servidores) r.setServers(servidores);
+				try { return await r.resolveTxt(conf.dns); }
+				catch (x) { ultimo = x; if (x.code === 'ENOTFOUND' || x.code === 'ENODATA') throw x; }
+			}
+			throw ultimo;
+		};
+		try {
+			const txt = (await consultar()).map(p => p.join(''));
+			const enDns = new Set();
+			for (const t of txt) {
+				if (!/^v=cyl1(\s|$)/i.test(t)) continue;
+				const m = /^v=cyl1 huella=([0-9a-f]{64})$/.exec(t);
+				if (!m) { problemas.push('Registro DNS cyl1 mal formado en ' + conf.dns + ': «' + t + '».'); continue; }
+				enDns.add(m[1]);
+			}
+			for (const h of huellas) if (!enDns.has(h)) problemas.push('El DNS (' + conf.dns + ') no publica la huella ' + h + '.');
+			for (const h of enDns) if (!huellas.includes(h)) problemas.push('El DNS (' + conf.dns + ') publica una huella que no está en confianza.json: ' + h + '.');
+		} catch (x) { problemas.push('No se pudo leer el registro DNS ' + conf.dns + ' (' + (x.code || x.message) + ').'); }
+	}
+}
+
 for (const a of avisos) console.log('AVISO: ' + a);
 if (problemas.length) { for (const p of problemas) console.log('PROBLEMA: ' + p); process.exit(1); }
 console.log('Cadena correcta: ' + archivos.length + ' índice(s); el último (N° ' + ultimo.numero + ') vale hasta ' + ultimo.valido_hasta + ' y coincide con el sitio.');
