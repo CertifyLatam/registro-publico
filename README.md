@@ -7,7 +7,7 @@ Este repositorio publica, separada del sitio web, la información que permite co
 | Archivo o carpeta | Qué es |
 |---|---|
 | `claves-publicas.json` | Claves públicas con las que CertifyLatam firma sus registros (Ed25519 y ML-DSA-65, estándar FIPS 204 del NIST). |
-| `confianza.json` | Huellas (SHA-256) de las claves vigentes y huella del índice inicial («génesis») de la cadena. |
+| `confianza.json` | Huellas (SHA-256) de las claves vigentes, huella del índice inicial («génesis») de la cadena y nombre DNS (`_cyl-clave.certifylatam.com`) donde también se publican las huellas, como registro TXT «v=cyl1 huella=…». |
 | `indices/` | Cada índice firmado, numerado de forma correlativa (`indice-000001.json`, `indice-000002.json`…). Un índice indica la versión vigente de cada certificación y vale como máximo 7 días. |
 | `monitor/` | Programa que revisa todos los días que la cadena de índices no tenga saltos ni bifurcaciones, que el último no esté vencido y que el sitio certifylatam.com entregue exactamente el mismo índice. |
 | `docs/` | Página verificadora espejo, publicada con GitHub Pages. Usa el índice de este repositorio, no el del sitio. |
