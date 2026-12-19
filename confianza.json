@@ -7,5 +7,12 @@
   "380108d18d11847b56276a3c90f1bdc214feddbd443bcc033a6a2de9c69f5656"
  ],
  "verificador_sha256": "c60ced197bcd43a59c0dd6af84a908ce1cf0116f136bfa7b4d8be15e6837249b",
- "dns": "_cyl-clave.certifylatam.com"
+ "dns": "_cyl-clave.certifylatam.com",
+ "historial_corregido": [
+  {
+   "commit": "2dda506464e80003cfa9b78c931c2b06e1edaed2",
+   "archivo": "indices/indice-000002.json",
+   "motivo": "El 18-12-2026 el editor web de GitHub agregó un salto de línea final al crear indices/indice-000002.json (commit d3667f3), lo que lo dejaba no canónico; minutos después se reemplazó por el archivo exacto descargado del firmador, en la misma propuesta y antes de publicarlo en el sitio. El contenido firmado no cambió."
+  }
+ ]
 }
