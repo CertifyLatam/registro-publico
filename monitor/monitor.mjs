@@ -26,8 +26,21 @@ if (!conf.lanzado) { const hist = execFileSync('git', ['-C', RAIZ, 'log', '-m', 
 if (!huellas.length) { if (conf.lanzado) { console.log('PROBLEMA: confianza.json no tiene huellas.'); process.exit(1); } console.log('Aún no hay claves publicadas: nada que revisar.'); process.exit(0); }
 // Historial: los índices publicados nunca se borran, modifican ni renombran.
 try {
-	const h = execFileSync('git', ['-C', RAIZ, 'log', '-m', '--diff-filter=DMR', '--name-status', '--format=%h %ad', '--date=short', '--', 'indices'], { encoding: 'utf8' }).trim();
-	if (h) problemas.push('Se borró, modificó o renombró un índice ya publicado:\n' + h);
+	const h = execFileSync('git', ['-C', RAIZ, 'log', '-m', '--diff-filter=DMRT', '--name-status', '--format=@%H %ad', '--date=short', '--', 'indices'], { encoding: 'utf8' }).trim();
+	// Correcciones documentadas en confianza.json («historial_corregido»): un cambio de un archivo en un commit exacto, con su motivo.
+	// Solo se aceptan modificaciones (M), nunca borrados ni renombres, y se informan siempre como aviso.
+	const corr = Array.isArray(conf.historial_corregido) ? conf.historial_corregido : [];
+	const quedan = [];
+	let actual = '';
+	for (const l of h ? h.split('\n') : []) {
+		if (l.startsWith('@')) { actual = l.slice(1); continue; }
+		if (!l.trim()) continue;
+		const [st, ...rest] = l.split('\t'); const arch = rest.join('\t'); const sha = actual.split(' ')[0];
+		const e = st === 'M' && corr.find(c => c && c.commit === sha && c.archivo === arch && typeof c.motivo === 'string' && c.motivo.length >= 20);
+		if (e) avisos.push('Corrección documentada en ' + arch + ' (commit ' + sha.slice(0, 7) + '): ' + e.motivo);
+		else quedan.push(actual.slice(0, 7) + actual.slice(40) + '  ' + l);
+	}
+	if (quedan.length) problemas.push('Se borró, modificó o renombró un índice ya publicado:\n' + quedan.join('\n'));
 	const c = execFileSync('git', ['-C', RAIZ, 'log', '--format=%h %ad %s', '--date=short', '-n', '5', '--', 'confianza.json', 'claves-publicas.json'], { encoding: 'utf8' }).trim();
 	if (c) avisos.push('Últimos cambios en claves o huellas (revisa que sean tuyos):\n' + c);
 } catch { problemas.push('No se pudo revisar el historial de git (¿falta fetch-depth: 0?)'); }
